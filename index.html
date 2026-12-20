@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>考勤打卡与加班统计</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --green: #059669;
+      --green-soft: #ecfdf5;
+      --red: #dc2626;
+      --red-soft: #fef2f2;
+      --amber: #d97706;
+      --amber-soft: #fffbeb;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --shadow: 0 2px 10px rgba(17, 24, 39, 0.06);
+      --radius: 16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #1e293b;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-dark: #2563eb;
+        --primary-soft: rgba(59, 130, 246, 0.15);
+        --green: #34d399;
+        --green-soft: rgba(16, 185, 129, 0.15);
+        --red: #f87171;
+        --red-soft: rgba(239, 68, 68, 0.15);
+        --amber: #fbbf24;
+        --amber-soft: rgba(245, 158, 11, 0.15);
+        --purple: #a78bfa;
+        --purple-soft: rgba(139, 92, 246, 0.18);
+        --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 14px 14px calc(30px + env(safe-area-inset-bottom));
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 0 2px;
+    }
+
+    .header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .header .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .profile-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .profile-select {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      max-width: 140px;
+    }
+
+    .icon-pill-btn {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: none;
+      background: var(--primary-soft);
+      color: var(--primary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+
+    /* Reminder Banner */
+    .reminder-banner {
+      display: none;
+      background: var(--amber-soft);
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .reminder-banner.show {
+      display: flex;
+    }
+
+    .reminder-banner-text {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Clock & Punch Section */
+    .clock-panel {
+      text-align: center;
+    }
+
+    .live-date {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .live-time {
+      font-size: 40px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      margin-bottom: 14px;
+    }
+
+    .punch-btn {
+      width: 100%;
+      border: none;
+      border-radius: 14px;
+      padding: 16px 20px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.28);
+      transition: transform 0.12s ease, opacity 0.15s ease;
+    }
+
+    .punch-btn.out-mode {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.28);
+    }
+
+    .punch-btn:active {
+      transform: scale(0.98);
+      opacity: 0.92;
+    }
+
+    .punch-btn .btn-sub {
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0.92;
+    }
+
+    .quick-sub-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .sub-action-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sub-action-btn.leave-btn {
+      color: var(--purple);
+      background: var(--purple-soft);
+      border-color: rgba(124, 58, 237, 0.22);
+    }
+
+    .today-status {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .today-cell {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+
+    .today-cell .label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .today-cell .val {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .today-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 10px;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    /* Realtime Summary Grid */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 15px;
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .stat-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 4px;
+    }
+
+    .stat-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge.ok { background: var(--green-soft); color: var(--green); }
+    .badge.warn { background: var(--red-soft); color: var(--red); }
+    .badge.neutral { background: var(--amber-soft); color: var(--amber); }
+    .badge.leave { background: var(--purple-soft); color: var(--purple); }
+
+    .stat-main {
+      font-size: 22px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+
+    .stat-main.pos { color: var(--green); }
+    .stat-main.neg { color: var(--red); }
+
+    .stat-meta {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Lists */
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .list-header h2 {
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .record-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .record-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      background: var(--bg);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .record-left {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .record-title {
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .record-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .record-right {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .ot-val {
+      font-size: 15px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ot-val.pos { color: var(--green); }
+    .ot-val.neg { color: var(--red); }
+    .ot-val.pending { color: var(--amber); }
+    .ot-val.leave { color: var(--purple); }
+
+    .small-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* Reminder Settings inside Tab */
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .setting-row:last-child {
+      border-bottom: none;
+    }
+
+    .setting-label {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .setting-desc {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .setting-control input[type="time"] {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: var(--border);
+      transition: .2s;
+      border-radius: 24px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .2s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Footer / Storage */
+    .storage-card {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .storage-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .outline-btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .outline-btn.danger {
+      color: var(--red);
+      border-color: rgba(220, 38, 38, 0.3);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--card);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+    }
+
+    .modal h3 {
+      margin: 0 0 14px;
+      font-size: 17px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      font-family: inherit;
+    }
+
+    .preset-pills {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .preset-pill {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.22s ease;
+      z-index: 200;
+      white-space: nowrap;
+      max-width: 90vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>考勤打卡记录器</h1>
+        <div class="subtitle">独立档案 · 自由打卡 · 请假抵扣 · 3个月自动清理</div>
+      </div>
+      <div class="profile-bar">
+        <select class="profile-select" id="profileSelect" onchange="switchProfile(this.value)" title="切换独立用户数据库"></select>
+        <button class="icon-pill-btn" onclick="openProfileModal()">管理档案</button>
+      </div>
+    </header>
+
+    <!-- In-page Reminder Banner -->
+    <div class="reminder-banner" id="reminderBanner">
+      <div class="reminder-banner-text" id="reminderBannerText">⏰ 打卡提醒</div>
+      <button class="small-btn" onclick="dismissReminderBanner()" style="margin-top:0;">知道了</button>
+    </div>
+
+    <!-- Punch Card -->
+    <section class="card clock-panel">
+      <div class="live-date" id="liveDate">--</div>
+      <div class="live-time" id="liveTime">--:--:--</div>
+
+      <button class="punch-btn" id="punchBtn" onclick="handleSmartPunch()">
+        <span id="punchBtnTitle">一键打卡</span>
+        <span class="btn-sub" id="punchBtnSub">自动识别当前状态（不限上下午）</span>
+      </button>
+
+      <div class="quick-sub-actions">
+        <button class="sub-action-btn" onclick="punchSpecific('in')">单独打上班卡</button>
+        <button class="sub-action-btn" onclick="punchSpecific('out')">单独打下班卡</button>
+        <button class="sub-action-btn leave-btn" onclick="openEditModal(getTodayKey(), true)">今日请假</button>
+      </div>
+
+      <div class="today-status">
+        <div class="today-cell">
+          <div class="label">今日上班</div>
+          <div class="val" id="todayIn">--:--</div>
+        </div>
+        <div class="today-cell">
+          <div class="label">今日下班</div>
+          <div class="val" id="todayOut">--:--</div>
+        </div>
+        <div class="today-cell">
+          <div class="label">今日工时 / 加班</div>
+          <div class="val" id="todayWork">--</div>
+        </div>
+      </div>
+
+      <div class="today-actions">
+        <button class="link-btn" onclick="openEditModal(getTodayKey())">修改 / 补录今日</button>
+        <button class="link-btn" onclick="openEditModal('')">补录其他日期 / 批量请假</button>
+      </div>
+    </section>
+
+    <!-- Realtime Week & Month Dashboard -->
+    <section class="summary-grid">
+      <div class="stat-card">
+        <div>
+          <div class="stat-head">
+            <span class="stat-title">本周实时累积</span>
+            <span class="badge neutral" id="weekBadge">--</span>
+          </div>
+          <div class="stat-main" id="weekOvertime">--</div>
+        </div>
+        <div class="stat-meta" id="weekMeta">已记录 0 天 · 要求周或月 ≥ 0</div>
+      </div>
+
+      <div class="stat-card">
+        <div>
+          <div class="stat-head">
+            <span class="stat-title">本月实时累积</span>
+            <span class="badge neutral" id="monthBadge">--</span>
+          </div>
+          <div class="stat-main" id="monthOvertime">--</div>
+        </div>
+        <div class="stat-meta" id="monthMeta">已记录 0 天 · 要求周或月 ≥ 0</div>
+      </div>
+    </section>
+
+    <!-- Tabs & Detail Views -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="daily" onclick="switchTab('daily')">每日明细</button>
+        <button class="tab-btn" data-tab="weekly" onclick="switchTab('weekly')">周总计</button>
+        <button class="tab-btn" data-tab="monthly" onclick="switchTab('monthly')">月总计</button>
+        <button class="tab-btn" data-tab="reminder" onclick="switchTab('reminder')">打卡提醒</button>
+      </div>
+
+      <div id="tabContent"></div>
+    </section>
+
+    <!-- Data Retention & Backup -->
+    <section class="card storage-card">
+      <div class="storage-row">
+        <div>
+          <strong>当前档案：</strong><span id="currentProfileName">默认用户</span> ·
+          <strong>保留窗口：</strong><span id="retentionWindow">--</span>
+        </div>
+        <div id="storageSize">0 条 · 0 KB</div>
+      </div>
+      <div style="margin-top: 6px;" id="cleanupInfo">
+        每位用户的打卡数据存储在各自独立空间中互不影响；超出 3 个月的历史月份数据会自动删除。
+      </div>
+      <div class="btn-row">
+        <button class="outline-btn" onclick="copyProfileShareLink()">复制专属链接</button>
+        <button class="outline-btn" onclick="exportData()">导出当前档案</button>
+        <button class="outline-btn" onclick="document.getElementById('importFile').click()">导入恢复</button>
+        <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)" />
+        <button class="outline-btn" onclick="seedDemoData()">生成示例数据</button>
+        <button class="outline-btn danger" onclick="clearAllData()">清空当前档案</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Edit / Leave / Manual Punch Modal -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <h3 id="modalTitle">修改 / 补录 / 请假</h3>
+      <div class="form-group">
+        <label for="editDate">日期</label>
+        <input type="date" id="editDate" />
+      </div>
+      <div class="form-group">
+        <label for="editLeaveHours">请假时长（小时，0 表示正常出勤；全天请假填 9）</label>
+        <input type="number" id="editLeaveHours" min="0" max="9" step="0.5" value="0" />
+        <div class="preset-pills">
+          <button type="button" class="preset-pill" onclick="setLeavePreset(0, '')">正常出勤 (0h)</button>
+          <button type="button" class="preset-pill" onclick="setLeavePreset(4.5, '调休')">半天请假 (4.5h)</button>
+          <button type="button" class="preset-pill" onclick="setLeavePreset(9, '年假')">全天请假 (9h)</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="editLeaveType">请假类型 / 备注（可选）</label>
+        <select id="editLeaveType">
+          <option value="">无（正常出勤）</option>
+          <option value="年假">年假</option>
+          <option value="调休">调休</option>
+          <option value="病假">病假</option>
+          <option value="事假">事假</option>
+          <option value="其他假期">其他假期</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="editIn">上班时间（全天请假可留空）</label>
+        <input type="time" id="editIn" />
+      </div>
+      <div class="form-group">
+        <label for="editOut">下班时间（全天请假可留空）</label>
+        <input type="time" id="editOut" />
+      </div>
+      <div class="modal-actions">
+        <button class="outline-btn danger" id="deleteDayBtn" onclick="deleteRecordFromModal()" style="margin-right:auto;">删除当天</button>
+        <button class="outline-btn" onclick="closeEditModal()">取消</button>
+        <button class="btn-primary" onclick="saveEditModal()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-User Profile Modal -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <h3>多用户独立档案管理</h3>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        不同手机/微信打开天然独立；同一设备也可为多人建立独立档案，数据完全隔离互不影响。
+      </p>
+      <div class="form-group">
+        <label for="newProfileName">新建用户档案（如：张三 / 测试账号）</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="newProfileName" placeholder="输入姓名或昵称" />
+          <button class="btn-primary" onclick="createProfile()" style="white-space:nowrap;">新建</button>
+        </div>
+      </div>
+      <div id="profileList" class="record-list" style="margin-top:12px;"></div>
+      <div class="modal-actions">
+        <button class="outline-btn" onclick="closeProfileModal()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PROFILES_META_KEY = 'work_clock_profiles_v2';
+    const CURRENT_PROFILE_KEY = 'work_clock_current_profile_v2';
+    const LEGACY_V1_KEY = 'work_clock_records_v1';
+
+    const STANDARD_MINUTES_PER_WORKDAY = 9 * 60; // 9小时 = 540分钟
+    const WEEKDAY_NAMES = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+    let profiles = [];
+    let currentProfileId = 'default';
+    let currentTab = 'daily';
+    let records = {};
+    let reminderSettings = {
+      enabled: false,
+      inTime: '09:00',
+      outTime: '18:00',
+      weekdaysOnly: true,
+      sound: true
+    };
+    let lastNotifiedKey = '';
+
+    // ---------- Profile Namespace Helpers ----------
+    function getRecordsKey(pid = currentProfileId) {
+      return `work_clock_v2_${pid}_records`;
+    }
+    function getCleanupKey(pid = currentProfileId) {
+      return `work_clock_v2_${pid}_cleanup`;
+    }
+    function getReminderKey(pid = currentProfileId) {
+      return `work_clock_v2_${pid}_reminders`;
+    }
+
+    function initProfiles() {
+      try {
+        profiles = JSON.parse(localStorage.getItem(PROFILES_META_KEY) || '[]');
+      } catch (e) {
+        profiles = [];
+      }
+      if (!Array.isArray(profiles) || profiles.length === 0) {
+        profiles = [{ id: 'default', name: '默认用户' }];
+        localStorage.setItem(PROFILES_META_KEY, JSON.stringify(profiles));
+      }
+
+      // Migrate v1 data if present and default v2 is empty
+      const legacyRaw = localStorage.getItem(LEGACY_V1_KEY);
+      if (legacyRaw && !localStorage.getItem(getRecordsKey('default'))) {
+        localStorage.setItem(getRecordsKey('default'), legacyRaw);
+      }
+
+      // Check URL ?user=xxx parameter for direct personal space
+      const params = new URLSearchParams(window.location.search);
+      const urlUser = (params.get('user') || '').trim();
+      if (urlUser) {
+        const safeId = urlUser.toLowerCase().replace(/[^a-z0-9_\-\u4e00-\u9fa5]/g, '_');
+        let found = profiles.find((p) => p.id === safeId || p.name === urlUser);
+        if (!found) {
+          found = { id: safeId, name: urlUser };
+          profiles.push(found);
+          localStorage.setItem(PROFILES_META_KEY, JSON.stringify(profiles));
+        }
+        currentProfileId = found.id;
+      } else {
+        const savedId = localStorage.getItem(CURRENT_PROFILE_KEY);
+        currentProfileId = profiles.some((p) => p.id === savedId) ? savedId : profiles[0].id;
+      }
+      localStorage.setItem(CURRENT_PROFILE_KEY, currentProfileId);
+      renderProfileSelect();
+    }
+
+    function renderProfileSelect() {
+      const sel = document.getElementById('profileSelect');
+      sel.innerHTML = profiles.map((p) =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === currentProfileId ? 'selected' : ''}>${escapeHtml(p.name)}</option>`
+      ).join('');
+      const active = profiles.find((p) => p.id === currentProfileId);
+      document.getElementById('currentProfileName').textContent = active ? active.name : '默认用户';
+    }
+
+    function switchProfile(pid) {
+      if (!profiles.some((p) => p.id === pid)) return;
+      currentProfileId = pid;
+      localStorage.setItem(CURRENT_PROFILE_KEY, pid);
+      loadProfileData();
+      renderProfileSelect();
+      renderAll();
+      const active = profiles.find((p) => p.id === pid);
+      showToast(`已切换至「${active.name}」的独立数据库`);
+    }
+
+    function openProfileModal() {
+      renderProfileListInModal();
+      document.getElementById('profileModal').classList.add('open');
+    }
+
+    function closeProfileModal() {
+      document.getElementById('profileModal').classList.remove('open');
+    }
+
+    function createProfile() {
+      const input = document.getElementById('newProfileName');
+      const name = input.value.trim();
+      if (!name) {
+        alert('请输入档案名称');
+        return;
+      }
+      const id = 'u_' + Date.now().toString(36);
+      profiles.push({ id, name });
+      localStorage.setItem(PROFILES_META_KEY, JSON.stringify(profiles));
+      input.value = '';
+      switchProfile(id);
+      renderProfileListInModal();
+    }
+
+    function deleteProfile(pid) {
+      if (profiles.length <= 1) {
+        alert('至少保留一个用户档案');
+        return;
+      }
+      const target = profiles.find((p) => p.id === pid);
+      if (!confirm(`确定删除档案「${target.name}」及其全部独立打卡数据吗？`)) return;
+      localStorage.removeItem(getRecordsKey(pid));
+      localStorage.removeItem(getCleanupKey(pid));
+      localStorage.removeItem(getReminderKey(pid));
+      profiles = profiles.filter((p) => p.id !== pid);
+      localStorage.setItem(PROFILES_META_KEY, JSON.stringify(profiles));
+      if (currentProfileId === pid) {
+        currentProfileId = profiles[0].id;
+        localStorage.setItem(CURRENT_PROFILE_KEY, currentProfileId);
+        loadProfileData();
+      }
+      renderProfileSelect();
+      renderProfileListInModal();
+      renderAll();
+      showToast(`已删除档案「${target.name}」`);
+    }
+
+    function renderProfileListInModal() {
+      const container = document.getElementById('profileList');
+      container.innerHTML = profiles.map((p) => {
+        const raw = localStorage.getItem(getRecordsKey(p.id)) || '{}';
+        let count = 0;
+        try { count = Object.keys(JSON.parse(raw)).length; } catch (e) {}
+        const isCurrent = p.id === currentProfileId;
+        return `
+          <div class="record-item">
+            <div class="record-left">
+              <div class="record-title">
+                <span>${escapeHtml(p.name)}</span>
+                ${isCurrent ? '<span class="badge ok">当前使用</span>' : ''}
+              </div>
+              <div class="record-sub">独立存储 · ${count} 条打卡记录</div>
+            </div>
+            <div class="record-right" style="display:flex; gap:6px;">
+              ${!isCurrent ? `<button class="small-btn" onclick="switchProfile('${escapeHtml(p.id)}'); closeProfileModal();">切换</button>` : ''}
+              ${profiles.length > 1 ? `<button class="small-btn" style="color:var(--red);" onclick="deleteProfile('${escapeHtml(p.id)}')">删除</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyProfileShareLink() {
+      const active = profiles.find((p) => p.id === currentProfileId);
+      const url = new URL(window.location.href);
+      url.searchParams.set('user', active ? active.name : currentProfileId);
+      const text = url.toString();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已复制当前用户的专属链接');
+        }).catch(() => prompt('请复制以下专属链接：', text));
+      } else {
+        prompt('请复制以下专属链接：', text);
+      }
+    }
+
+    // ---------- Date & Time Helpers ----------
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function pad(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatDateKey(date) {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getTodayKey() {
+      return formatDateKey(new Date());
+    }
+
+    function getMonthKey(dateKey) {
+      return dateKey.slice(0, 7);
+    }
+
+    function timeToMinutes(hhmm) {
+      if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm)) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function formatMinutesSigned(mins) {
+      const sign = mins > 0 ? '+' : mins < 0 ? '-' : '';
+      const abs = Math.abs(Math.round(mins));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      const dec = (abs / 60).toFixed(2);
+      if (abs === 0) return '0h 00m (0.00h)';
+      return `${sign}${h}h ${pad(m)}m (${sign}${dec}h)`;
+    }
+
+    function formatDuration(mins) {
+      const abs = Math.max(0, Math.round(mins));
+      const h = Math.floor(abs / 60);
+      const m = abs % 60;
+      return `${h}h ${pad(m)}m`;
+    }
+
+    function isWeekday(dateKey) {
+      const day = parseDateKey(dateKey).getDay();
+      return day >= 1 && day <= 5;
+    }
+
+    function getWeekStartKey(dateKey) {
+      const d = parseDateKey(dateKey);
+      const day = d.getDay();
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diffToMonday);
+      return formatDateKey(d);
+    }
+
+    function getWeekEndKey(weekStartKey) {
+      const d = parseDateKey(weekStartKey);
+      d.setDate(d.getDate() + 6);
+      return formatDateKey(d);
+    }
+
+    function getWeekNumber(dateKey) {
+      const d = parseDateKey(dateKey);
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+      const week1 = new Date(d.getFullYear(), 0, 4);
+      return 1 + Math.round(((d - week1) / 86400000 - 3 + ((week1.getDay() + 6) % 7)) / 7);
+    }
+
+    // ---------- 3-Month Retention Logic ----------
+    function getRetentionCutoffMonthKey(now = new Date()) {
+      const d = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    }
+
+    function pruneOldRecords() {
+      const cutoff = getRetentionCutoffMonthKey();
+      let deletedCount = 0;
+      const deletedMonths = new Set();
+
+      Object.keys(records).forEach((dateKey) => {
+        const mk = getMonthKey(dateKey);
+        if (mk < cutoff) {
+          deletedMonths.add(mk);
+          delete records[dateKey];
+          deletedCount++;
+        }
+      });
+
+      if (deletedCount > 0) {
+        localStorage.setItem(getCleanupKey(), JSON.stringify({
+          lastCleanupAt: new Date().toISOString(),
+          deletedCount,
+          deletedMonths: Array.from(deletedMonths).sort()
+        }));
+      }
+      return deletedCount;
+    }
+
+    function loadProfileData() {
+      try {
+        const raw = localStorage.getItem(getRecordsKey());
+        records = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        records = {};
+      }
+
+      try {
+        const rRaw = localStorage.getItem(getReminderKey());
+        reminderSettings = rRaw ? { ...reminderSettings, ...JSON.parse(rRaw) } : {
+          enabled: false, inTime: '09:00', outTime: '18:00', weekdaysOnly: true, sound: true
+        };
+      } catch (e) {}
+
+      const deleted = pruneOldRecords();
+      saveRecords(false);
+      if (deleted > 0) {
+        showToast(`已自动清理超出3个月的 ${deleted} 条旧记录`);
+      }
+    }
+
+    function saveRecords(runPrune = true) {
+      if (runPrune) pruneOldRecords();
+      localStorage.setItem(getRecordsKey(), JSON.stringify(records));
+    }
+
+    function saveReminders() {
+      localStorage.setItem(getReminderKey(), JSON.stringify(reminderSettings));
+    }
+
+    // ---------- Calculation (with Leave Support) ----------
+    function evaluateDay(dateKey, rec) {
+      if (!rec) return null;
+      const inMin = timeToMinutes(rec.in);
+      const outMin = timeToMinutes(rec.out);
+      const weekday = isWeekday(dateKey);
+      const leaveHours = Math.min(9, Math.max(0, Number(rec.leaveHours || 0)));
+      const leaveMin = Math.round(leaveHours * 60);
+      const baseTarget = weekday ? STANDARD_MINUTES_PER_WORKDAY : 0;
+      const targetMin = Math.max(0, baseTarget - leaveMin);
+      const isFullLeave = weekday && leaveMin >= STANDARD_MINUTES_PER_WORKDAY;
+
+      // Full-day leave does not require punch-in/out to be complete
+      if (isFullLeave && (inMin === null || outMin === null)) {
+        return {
+          complete: true,
+          weekday,
+          isFullLeave: true,
+          leaveHours,
+          leaveType: rec.leaveType || '请假',
+          inMin,
+          outMin,
+          workMin: 0,
+          targetMin: 0,
+          overtimeMin: 0
+        };
+      }
+
+      if (inMin !== null && outMin !== null && outMin >= inMin) {
+        const workMin = outMin - inMin;
+        const overtimeMin = workMin - targetMin;
+        return {
+          complete: true,
+          weekday,
+          isFullLeave,
+          leaveHours,
+          leaveType: rec.leaveType || (leaveHours > 0 ? '请假' : ''),
+          inMin,
+          outMin,
+          workMin,
+          targetMin,
+          overtimeMin
+        };
+      }
+
+      return {
+        complete: false,
+        weekday,
+        isFullLeave,
+        leaveHours,
+        leaveType: rec.leaveType || '',
+        inMin,
+        outMin,
+        workMin: null,
+        targetMin,
+        overtimeMin: null
+      };
+    }
+
+    function aggregatePeriod(filterFn) {
+      let completeDays = 0;
+      let weekdaysRecorded = 0;
+      let leaveDays = 0;
+      let totalWorkMin = 0;
+      let totalTargetMin = 0;
+      let totalOvertimeMin = 0;
+
+      Object.keys(records).forEach((dateKey) => {
+        if (!filterFn(dateKey)) return;
+        const ev = evaluateDay(dateKey, records[dateKey]);
+        if (!ev || !ev.complete) return;
+        completeDays++;
+        if (ev.weekday) weekdaysRecorded++;
+        if (ev.leaveHours > 0) leaveDays++;
+        totalWorkMin += ev.workMin;
+        totalTargetMin += ev.targetMin;
+        totalOvertimeMin += ev.overtimeMin;
+      });
+
+      return {
+        completeDays,
+        weekdaysRecorded,
+        leaveDays,
+        totalWorkMin,
+        totalTargetMin,
+        totalOvertimeMin
+      };
+    }
+
+    // ---------- Flexible Punch Actions (No AM/PM restriction!) ----------
+    function handleSmartPunch() {
+      const todayKey = getTodayKey();
+      const existing = records[todayKey] || {};
+      if (!existing.in) {
+        punchSpecific('in');
+      } else {
+        punchSpecific('out');
+      }
+    }
+
+    function punchSpecific(type) {
+      const now = new Date();
+      const dateKey = formatDateKey(now);
+      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const existing = records[dateKey] || {};
+
+      if (type === 'in') {
+        if (existing.in && !confirm(`今日上班时间已记录为 ${existing.in}，是否更新为当前时间 ${hhmm}？`)) {
+          return;
+        }
+        records[dateKey] = { ...existing, in: hhmm };
+        saveRecords();
+        renderAll();
+        showToast(`上班打卡成功：${hhmm}`);
+      } else {
+        if (existing.in && timeToMinutes(hhmm) < timeToMinutes(existing.in)) {
+          alert(`当前时间 ${hhmm} 早于已记录的上班时间 ${existing.in}，请检查或点击「修改今日」调整`);
+          return;
+        }
+        if (existing.out && !confirm(`今日下班时间已记录为 ${existing.out}，是否更新为当前时间 ${hhmm}？`)) {
+          return;
+        }
+        records[dateKey] = { ...existing, out: hhmm };
+        saveRecords();
+        renderAll();
+        showToast(`下班打卡成功：${hhmm}`);
+      }
+    }
+
+    // ---------- Edit & Leave Modal ----------
+    function setLeavePreset(hours, type) {
+      document.getElementById('editLeaveHours').value = hours;
+      document.getElementById('editLeaveType').value = type;
+    }
+
+    function openEditModal(dateKey, focusLeave = false) {
+      const targetKey = dateKey || getTodayKey();
+      const rec = records[targetKey] || {};
+      document.getElementById('editDate').value = targetKey;
+      document.getElementById('editIn').value = rec.in || '';
+      document.getElementById('editOut').value = rec.out || '';
+      document.getElementById('editLeaveHours').value = rec.leaveHours || 0;
+      document.getElementById('editLeaveType').value = rec.leaveType || '';
+      document.getElementById('deleteDayBtn').style.display = records[targetKey] ? 'inline-block' : 'none';
+      document.getElementById('editModal').classList.add('open');
+      if (focusLeave && !rec.leaveHours) {
+        setLeavePreset(9, '年假');
+      }
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.remove('open');
+    }
+
+    function saveEditModal() {
+      const dateKey = document.getElementById('editDate').value;
+      const inVal = document.getElementById('editIn').value;
+      const outVal = document.getElementById('editOut').value;
+      const leaveHours = Math.min(9, Math.max(0, Number(document.getElementById('editLeaveHours').value || 0)));
+      const leaveType = document.getElementById('editLeaveType').value;
+
+      if (!dateKey) {
+        alert('请选择日期');
+        return;
+      }
+      if (inVal && outVal && timeToMinutes(outVal) < timeToMinutes(inVal)) {
+        alert('下班时间不能早于上班时间');
+        return;
+      }
+      if (!inVal && !outVal && leaveHours === 0) {
+        delete records[dateKey];
+      } else {
+        records[dateKey] = {
+          in: inVal || '',
+          out: outVal || '',
+          leaveHours,
+          leaveType: leaveHours > 0 ? (leaveType || '请假') : ''
+        };
+      }
+
+      saveRecords();
+      closeEditModal();
+      renderAll();
+      showToast(`已保存 ${dateKey} 的考勤记录`);
+    }
+
+    function deleteRecordFromModal() {
+      const dateKey = document.getElementById('editDate').value;
+      if (!dateKey || !records[dateKey]) return;
+      if (!confirm(`确定删除 ${dateKey} 的记录吗？`)) return;
+      delete records[dateKey];
+      saveRecords();
+      closeEditModal();
+      renderAll();
+      showToast(`已删除 ${dateKey}`);
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      renderTabContent();
+    }
+
+    // ---------- Reminders (Web Notification + In-Page Banner + Sound + ICS) ----------
+    function playBeep() {
+      if (!reminderSettings.sound) return;
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      } catch (e) {}
+    }
+
+    function checkReminders(now) {
+      if (!reminderSettings.enabled) return;
+      const todayKey = formatDateKey(now);
+      if (reminderSettings.weekdaysOnly && !isWeekday(todayKey)) return;
+
+      const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+      const rec = records[todayKey] || {};
+      const ev = evaluateDay(todayKey, rec);
+      if (ev && ev.isFullLeave) return; // 全天请假不打扰
+
+      if (hhmm === reminderSettings.inTime && !rec.in) {
+        const nKey = `${todayKey}-in-${hhmm}`;
+        if (lastNotifiedKey !== nKey) {
+          lastNotifiedKey = nKey;
+          triggerReminder(`现在是 ${hhmm}，别忘了点击「上班打卡」哦！`);
+        }
+      } else if (hhmm === reminderSettings.outTime && !rec.out) {
+        const nKey = `${todayKey}-out-${hhmm}`;
+        if (lastNotifiedKey !== nKey) {
+          lastNotifiedKey = nKey;
+          triggerReminder(`现在是 ${hhmm}，下班时间到了，记得「下班打卡」！`);
+        }
+      }
+    }
+
+    function triggerReminder(msg) {
+      document.getElementById('reminderBannerText').textContent = `⏰ ${msg}`;
+      document.getElementById('reminderBanner').classList.add('show');
+      playBeep();
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          new Notification('考勤打卡提醒', { body: msg });
+        } catch (e) {}
+      }
+    }
+
+    function dismissReminderBanner() {
+      document.getElementById('reminderBanner').classList.remove('show');
+    }
+
+    function requestNotificationPermission() {
+      if (!('Notification' in window)) {
+        showToast('当前浏览器（如微信内）不支持系统弹窗，将使用页面内横幅+声音提醒，或导出日历(.ics)');
+        return;
+      }
+      Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') {
+          showToast('系统通知权限已开启');
+        } else {
+          showToast('未授予系统通知权限，将使用页面内横幅提醒');
+        }
+        if (currentTab === 'reminder') renderTabContent();
+      });
+    }
+
+    function downloadCalendarICS() {
+      const [inH, inM] = reminderSettings.inTime.split(':');
+      const [outH, outM] = reminderSettings.outTime.split(':');
+      const today = getTodayKey().replace(/-/g, '');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//WorkClock//CN',
+        'BEGIN:VEVENT',
+        `UID:workclock-in-${Date.now()}@local`,
+        `DTSTART:${today}T${inH}${inM}00`,
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+        'SUMMARY:上班打卡提醒',
+        'DESCRIPTION:点击进入考勤打卡记录器记录上班时间',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:上班打卡提醒',
+        'END:VALARM',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        `UID:workclock-out-${Date.now()}@local`,
+        `DTSTART:${today}T${outH}${outM}00`,
+        'RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+        'SUMMARY:下班打卡提醒',
+        'DESCRIPTION:点击进入考勤打卡记录器记录下班时间',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT0M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:下班打卡提醒',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'work-clock-reminders.ics';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已生成工作日上下班提醒日历 (.ics)');
+    }
+
+    // ---------- Rendering ----------
+    function updateClock() {
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAY_NAMES[now.getDay()]}`;
+      const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById('liveDate').textContent = dateStr;
+      document.getElementById('liveTime').textContent = timeStr;
+
+      const todayKey = formatDateKey(now);
+      const existing = records[todayKey] || {};
+      const btn = document.getElementById('punchBtn');
+      const title = document.getElementById('punchBtnTitle');
+      const sub = document.getElementById('punchBtnSub');
+
+      if (!existing.in) {
+        btn.classList.remove('out-mode');
+        title.textContent = '一键上班打卡';
+        sub.textContent = `当前 ${pad(now.getHours())}:${pad(now.getMinutes())} · 任何时段皆可记录上班`;
+      } else if (!existing.out) {
+        btn.classList.add('out-mode');
+        title.textContent = '一键下班打卡';
+        sub.textContent = `已于 ${existing.in} 上班 · 点击立即记录下班`;
+      } else {
+        btn.classList.add('out-mode');
+        title.textContent = '更新下班打卡';
+        sub.textContent = `当前已记录 ${existing.in} ~ ${existing.out} · 点击更新最新下班时间`;
+      }
+
+      renderTodayLiveDuration(now);
+      checkReminders(now);
+    }
+
+    function renderTodayLiveDuration(now = new Date()) {
+      const todayKey = getTodayKey();
+      const rec = records[todayKey];
+      const ev = evaluateDay(todayKey, rec);
+
+      document.getElementById('todayIn').textContent = rec && rec.in ? rec.in : '--:--';
+      document.getElementById('todayOut').textContent = rec && rec.out ? rec.out : '--:--';
+
+      const workEl = document.getElementById('todayWork');
+      if (!ev) {
+        workEl.textContent = '--';
+        workEl.style.color = '';
+        return;
+      }
+
+      if (ev.isFullLeave && !ev.inMin && !ev.outMin) {
+        workEl.textContent = `${ev.leaveType} (基准0h)`;
+        workEl.style.color = 'var(--purple)';
+        return;
+      }
+
+      if (ev.complete) {
+        const sign = ev.overtimeMin > 0 ? '+' : ev.overtimeMin < 0 ? '-' : '';
+        const abs = Math.abs(ev.overtimeMin);
+        workEl.textContent = `${formatDuration(ev.workMin)} (${sign}${Math.floor(abs / 60)}h${pad(abs % 60)}m)`;
+        workEl.style.color = ev.overtimeMin >= 0 ? 'var(--green)' : 'var(--red)';
+      } else if (ev.inMin !== null) {
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const elapsed = Math.max(0, nowMin - ev.inMin);
+        workEl.textContent = `进行中 ${formatDuration(elapsed)}`;
+        workEl.style.color = 'var(--amber)';
+      } else {
+        workEl.textContent = '待补上班卡';
+        workEl.style.color = 'var(--amber)';
+      }
+    }
+
+    function renderDashboard() {
+      const todayKey = getTodayKey();
+      const thisWeekStart = getWeekStartKey(todayKey);
+      const thisMonthKey = getMonthKey(todayKey);
+
+      const weekStats = aggregatePeriod((dk) => getWeekStartKey(dk) === thisWeekStart);
+      const monthStats = aggregatePeriod((dk) => getMonthKey(dk) === thisMonthKey);
+
+      applyStatCard('week', weekStats, `本周已记录 ${weekStats.completeDays} 天${weekStats.leaveDays ? `（含请假 ${weekStats.leaveDays} 天）` : ''}`);
+      applyStatCard('month', monthStats, `本月已记录 ${monthStats.completeDays} 天${monthStats.leaveDays ? `（含请假 ${monthStats.leaveDays} 天）` : ''}`);
+    }
+
+    function applyStatCard(prefix, stats, metaText) {
+      const otEl = document.getElementById(`${prefix}Overtime`);
+      const badgeEl = document.getElementById(`${prefix}Badge`);
+      const metaEl = document.getElementById(`${prefix}Meta`);
+
+      if (stats.completeDays === 0) {
+        otEl.textContent = '0h 00m';
+        otEl.className = 'stat-main';
+        badgeEl.textContent = '暂无完整记录';
+        badgeEl.className = 'badge neutral';
+        metaEl.textContent = metaText;
+        return;
+      }
+
+      otEl.textContent = formatMinutesSigned(stats.totalOvertimeMin);
+      if (stats.totalOvertimeMin >= 0) {
+        otEl.className = 'stat-main pos';
+        badgeEl.textContent = '已达标 (≥0)';
+        badgeEl.className = 'badge ok';
+      } else {
+        otEl.className = 'stat-main neg';
+        badgeEl.textContent = '负加班预警';
+        badgeEl.className = 'badge warn';
+      }
+      metaEl.textContent = `${metaText} · 实际 ${formatDuration(stats.totalWorkMin)} / 基准 ${formatDuration(stats.totalTargetMin)}`;
+    }
+
+    function renderTabContent() {
+      const container = document.getElementById('tabContent');
+      if (currentTab === 'daily') renderDailyTab(container);
+      else if (currentTab === 'weekly') renderWeeklyTab(container);
+      else if (currentTab === 'monthly') renderMonthlyTab(container);
+      else renderReminderTab(container);
+    }
+
+    function renderDailyTab(container) {
+      const keys = Object.keys(records).sort((a, b) => b.localeCompare(a));
+      if (keys.length === 0) {
+        container.innerHTML = `<div class="empty-state">暂无打卡记录，点击上方「一键打卡」或「今日请假」开始记录。</div>`;
+        return;
+      }
+
+      const items = keys.map((dk) => {
+        const rec = records[dk];
+        const ev = evaluateDay(dk, rec);
+        const d = parseDateKey(dk);
+        const wd = WEEKDAY_NAMES[d.getDay()];
+
+        let tagHtml = ev.weekday
+          ? `<span class="badge neutral" style="font-weight:500;">工作日 · 基准${(ev.targetMin / 60).toFixed(1).replace(/\.0$/, '')}h</span>`
+          : `<span class="badge ok" style="font-weight:500;">周末 · 全算加班</span>`;
+
+        if (ev.leaveHours > 0) {
+          tagHtml += `<span class="badge leave" style="font-weight:500;">${escapeHtml(ev.leaveType || '请假')} ${ev.leaveHours}h</span>`;
+        }
+
+        let rightHtml = '';
+        if (ev.isFullLeave && !rec.in && !rec.out) {
+          rightHtml = `
+            <div class="ot-val leave">全天请假</div>
+            <div class="record-sub">基准已抵扣 (0h)</div>
+          `;
+        } else if (ev.complete) {
+          const cls = ev.overtimeMin >= 0 ? 'pos' : 'neg';
+          rightHtml = `
+            <div class="ot-val ${cls}">${formatMinutesSigned(ev.overtimeMin)}</div>
+            <div class="record-sub">工时 ${formatDuration(ev.workMin)}</div>
+          `;
+        } else {
+          rightHtml = `
+            <div class="ot-val pending">待完善</div>
+            <div class="record-sub">缺少${rec.in ? '下班' : '上班'}卡</div>
+          `;
+        }
+
+        return `
+          <div class="record-item">
+            <div class="record-left">
+              <div class="record-title">
+                <span>${dk} (${wd})</span>
+                ${tagHtml}
+              </div>
+              <div class="record-sub">上班 ${rec.in || '--:--'} · 下班 ${rec.out || '--:--'}</div>
+            </div>
+            <div class="record-right">
+              ${rightHtml}
+              <button class="small-btn" onclick="openEditModal('${dk}')">编辑</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="list-header">
+          <h2>每日考勤明细（共 ${keys.length} 天）</h2>
+        </div>
+        <div class="record-list">${items}</div>
+      `;
+    }
+
+    function renderWeeklyTab(container) {
+      const todayWeekStart = getWeekStartKey(getTodayKey());
+      const weekMap = {};
+      Object.keys(records).forEach((dk) => {
+        const ws = getWeekStartKey(dk);
+        if (!weekMap[ws]) weekMap[ws] = [];
+        weekMap[ws].push(dk);
+      });
+
+      const weeks = Object.keys(weekMap).sort((a, b) => b.localeCompare(a));
+      if (weeks.length === 0) {
+        container.innerHTML = `<div class="empty-state">暂无周统计数据。</div>`;
+        return;
+      }
+
+      const items = weeks.map((ws) => {
+        const we = getWeekEndKey(ws);
+        const stats = aggregatePeriod((dk) => getWeekStartKey(dk) === ws);
+        const isCurrent = ws === todayWeekStart;
+        const wkNum = getWeekNumber(ws);
+        const year = ws.slice(0, 4);
+
+        const statusBadge = stats.completeDays === 0
+          ? `<span class="badge neutral">无完整记录</span>`
+          : stats.totalOvertimeMin >= 0
+            ? `<span class="badge ok">${isCurrent ? '进行中 · 暂达标' : '已结束 · 达标'}</span>`
+            : `<span class="badge warn">${isCurrent ? '进行中 · 负加班' : '已结束 · 未达标'}</span>`;
+
+        const cls = stats.totalOvertimeMin >= 0 ? 'pos' : 'neg';
+
+        return `
+          <div class="record-item">
+            <div class="record-left">
+              <div class="record-title">
+                <span>${year} 第${wkNum}周</span>
+                ${statusBadge}
+              </div>
+              <div class="record-sub">${ws} ~ ${we} · 完整 ${stats.completeDays} 天${stats.leaveDays ? ` · 请假 ${stats.leaveDays} 天` : ''}</div>
+              <div class="record-sub">实际 ${formatDuration(stats.totalWorkMin)} / 基准 ${formatDuration(stats.totalTargetMin)}</div>
+            </div>
+            <div class="record-right">
+              <div class="ot-val ${cls}">${formatMinutesSigned(stats.totalOvertimeMin)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="list-header">
+          <h2>自然周总计（要求周或月加班 ≥ 0）</h2>
+        </div>
+        <div class="record-list">${items}</div>
+      `;
+    }
+
+    function renderMonthlyTab(container) {
+      const todayMonth = getMonthKey(getTodayKey());
+      const monthSet = new Set(Object.keys(records).map(getMonthKey));
+      const months = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+
+      if (months.length === 0) {
+        container.innerHTML = `<div class="empty-state">暂无月统计数据。</div>`;
+        return;
+      }
+
+      const items = months.map((mk) => {
+        const stats = aggregatePeriod((dk) => getMonthKey(dk) === mk);
+        const isCurrent = mk === todayMonth;
+
+        const statusBadge = stats.completeDays === 0
+          ? `<span class="badge neutral">无完整记录</span>`
+          : stats.totalOvertimeMin >= 0
+            ? `<span class="badge ok">${isCurrent ? '进行中 · 暂达标' : '已结束 · 达标'}</span>`
+            : `<span class="badge warn">${isCurrent ? '进行中 · 负加班' : '已结束 · 未达标'}</span>`;
+
+        const cls = stats.totalOvertimeMin >= 0 ? 'pos' : 'neg';
+
+        return `
+          <div class="record-item">
+            <div class="record-left">
+              <div class="record-title">
+                <span>${mk}</span>
+                ${statusBadge}
+              </div>
+              <div class="record-sub">完整 ${stats.completeDays} 天${stats.leaveDays ? ` · 请假 ${stats.leaveDays} 天` : ''}</div>
+              <div class="record-sub">实际 ${formatDuration(stats.totalWorkMin)} / 基准 ${formatDuration(stats.totalTargetMin)}</div>
+            </div>
+            <div class="record-right">
+              <div class="ot-val ${cls}">${formatMinutesSigned(stats.totalOvertimeMin)}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="list-header">
+          <h2>自然月总计（近3个月滚动保留）</h2>
+        </div>
+        <div class="record-list">${items}</div>
+      `;
+    }
+
+    function renderReminderTab(container) {
+      const notifStatus = !('Notification' in window)
+        ? '当前环境不支持系统推送（可使用页面横幅 + 日历提醒）'
+        : Notification.permission === 'granted'
+          ? '已授权系统通知'
+          : Notification.permission === 'denied'
+            ? '系统通知已被拦截（将使用页面横幅提醒）'
+            : '未授权系统通知';
+
+      container.innerHTML = `
+        <div class="list-header">
+          <h2>上下班打卡提醒设置</h2>
+        </div>
+        <div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">开启网页打卡提醒</div>
+              <div class="setting-desc">页面开启时到点自动弹出提醒（已打卡则不打扰）</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${reminderSettings.enabled ? 'checked' : ''} onchange="updateReminderField('enabled', this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">上班提醒时间</div>
+              <div class="setting-desc">未打上班卡时触发提醒</div>
+            </div>
+            <div class="setting-control">
+              <input type="time" value="${reminderSettings.inTime}" onchange="updateReminderField('inTime', this.value)" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">下班提醒时间</div>
+              <div class="setting-desc">未打下班卡时触发提醒</div>
+            </div>
+            <div class="setting-control">
+              <input type="time" value="${reminderSettings.outTime}" onchange="updateReminderField('outTime', this.value)" />
+            </div>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">仅工作日（周一至周五）提醒</div>
+              <div class="setting-desc">周末及全天请假自动免打扰</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${reminderSettings.weekdaysOnly ? 'checked' : ''} onchange="updateReminderField('weekdaysOnly', this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">提示音</div>
+              <div class="setting-desc">触发提醒时播放轻柔提示音</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${reminderSettings.sound ? 'checked' : ''} onchange="updateReminderField('sound', this.checked)" />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="outline-btn" onclick="requestNotificationPermission()">授权系统通知 (${notifStatus})</button>
+          <button class="outline-btn" onclick="triggerReminder('测试提醒：现在可以点击一键打卡啦！')">测试提醒效果</button>
+          <button class="outline-btn" onclick="downloadCalendarICS()">导入手机系统日历 (.ics)</button>
+        </div>
+        <div class="record-sub" style="margin-top:10px;">
+          💡 提示：微信内打开网页被切到后台后无法唤醒系统通知，建议点击「导入手机系统日历 (.ics)」添加到 iPhone/安卓系统日历，配合使用最稳妥。
+        </div>
+      `;
+    }
+
+    function updateReminderField(field, value) {
+      reminderSettings[field] = value;
+      saveReminders();
+      showToast('提醒设置已保存');
+    }
+
+    function renderStorageInfo() {
+      const cutoff = getRetentionCutoffMonthKey();
+      const currentMonth = getMonthKey(getTodayKey());
+      document.getElementById('retentionWindow').textContent = `${cutoff} ~ ${currentMonth}`;
+
+      const raw = localStorage.getItem(getRecordsKey()) || '{}';
+      const kb = (new Blob([raw]).size / 1024).toFixed(2);
+      document.getElementById('storageSize').textContent = `${Object.keys(records).length} 条 · ${kb} KB`;
+
+      try {
+        const meta = JSON.parse(localStorage.getItem(getCleanupKey()) || 'null');
+        if (meta && meta.deletedCount > 0) {
+          const dt = meta.lastCleanupAt.slice(0, 10);
+          document.getElementById('cleanupInfo').textContent =
+            `最近清理 (${dt})：已自动删除 ${meta.deletedMonths.join(', ')} 共 ${meta.deletedCount} 条过期记录。`;
+        } else {
+          document.getElementById('cleanupInfo').textContent =
+            '每位用户的打卡数据存储在各自独立空间中互不影响；超出 3 个月的历史月份数据会自动删除。';
+        }
+      } catch (e) {}
+    }
+
+    function renderAll() {
+      renderTodayLiveDuration();
+      renderDashboard();
+      renderTabContent();
+      renderStorageInfo();
+    }
+
+    // ---------- Backup / Demo / Clear ----------
+    function exportData() {
+      const active = profiles.find((p) => p.id === currentProfileId);
+      const payload = {
+        version: 2,
+        profile: active ? active.name : 'default',
+        exportedAt: new Date().toISOString(),
+        records
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `work-clock-${currentProfileId}-${getTodayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出当前档案备份');
+    }
+
+    function importData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const incoming = parsed.records || parsed;
+          if (typeof incoming !== 'object' || Array.isArray(incoming)) {
+            throw new Error('格式不正确');
+          }
+          records = { ...records, ...incoming };
+          saveRecords(true);
+          renderAll();
+          showToast('数据导入成功（已自动过滤超3个月旧数据）');
+        } catch (err) {
+          alert('导入失败：请确认是有效的 JSON 备份文件');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function seedDemoData() {
+      if (Object.keys(records).length > 0 && !confirm('当前档案已有数据，是否合并生成示例打卡与请假数据？')) {
+        return;
+      }
+      const now = new Date();
+      for (let i = 1; i <= 35; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const day = d.getDay();
+        if (day === 0 || day === 6) continue;
+        const dk = formatDateKey(d);
+        if (!records[dk]) {
+          if (i === 5) {
+            records[dk] = { in: '', out: '', leaveHours: 9, leaveType: '年假' };
+          } else if (i === 10) {
+            records[dk] = { in: '13:30', out: '18:30', leaveHours: 4.5, leaveType: '调休' };
+          } else {
+            const inMin = 8 * 60 + 50 + (i % 25);
+            const outMin = 18 * 60 + (i % 4 === 0 ? -15 : 25 + (i % 40));
+            records[dk] = {
+              in: `${pad(Math.floor(inMin / 60))}:${pad(inMin % 60)}`,
+              out: `${pad(Math.floor(outMin / 60))}:${pad(outMin % 60)}`,
+              leaveHours: 0,
+              leaveType: ''
+            };
+          }
+        }
+      }
+      const expired = new Date(now.getFullYear(), now.getMonth() - 3, 15);
+      records[formatDateKey(expired)] = { in: '09:00', out: '18:30', leaveHours: 0, leaveType: '' };
+
+      saveRecords(true);
+      renderAll();
+      showToast('已生成示例数据（含请假演示与超3个月自动清理）');
+    }
+
+    function clearAllData() {
+      if (!confirm('确定要清空当前用户档案的所有打卡记录吗？')) return;
+      records = {};
+      localStorage.removeItem(getRecordsKey());
+      localStorage.removeItem(getCleanupKey());
+      renderAll();
+      showToast('已清空当前档案记录');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    document.getElementById('editModal').addEventListener('click', (e) => {
+      if (e.target.id === 'editModal') closeEditModal();
+    });
+    document.getElementById('profileModal').addEventListener('click', (e) => {
+      if (e.target.id === 'profileModal') closeProfileModal();
+    });
+
+    // ---------- Init ----------
+    initProfiles();
+    loadProfileData();
+    updateClock();
+    renderAll();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>
